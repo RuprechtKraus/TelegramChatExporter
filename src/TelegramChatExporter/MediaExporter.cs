@@ -33,18 +33,24 @@ public sealed class MediaExporter(string directory, MediaOptions options, MediaE
 
     private static (string Type, string Mime, string Extension)? Describe(Message message)
     {
-        if (message.media is MessageMediaPhoto { photo: Photo })
+        if (message.media is MessageMediaPhoto { photo: Photo, ttl_seconds: 0 })
             return ("image", "image/jpeg", "jpg");
-        if (message.media is not MessageMediaDocument { document: Document document }) return null;
+        if (message.media is not MessageMediaDocument { document: Document document, ttl_seconds: 0 } media)
+            return null;
         var attributes = document.attributes ?? [];
         if (attributes.Any(a => a is DocumentAttributeSticker)) return null;
 
         var mime = (document.mime_type ?? "").Split(';')[0].Trim().ToLowerInvariant();
         // Telegram attributes identify video notes and voice messages even with a generic MIME type.
-        if (attributes.Any(a => a is DocumentAttributeVideo) && !mime.StartsWith("video/"))
-            mime = "video/mp4";
-        else if (attributes.Any(a => a is DocumentAttributeAudio) && !mime.StartsWith("audio/"))
-            mime = "audio/ogg";
+        const MessageMediaDocument.Flags videoFlags = MessageMediaDocument.Flags.video | MessageMediaDocument.Flags.round;
+        if ((media.flags & videoFlags) != 0 || attributes.Any(a => a is DocumentAttributeVideo))
+        {
+            if (!mime.StartsWith("video/", StringComparison.Ordinal)) mime = "video/mp4";
+        }
+        else if (media.flags.HasFlag(MessageMediaDocument.Flags.voice) || attributes.Any(a => a is DocumentAttributeAudio))
+        {
+            if (!mime.StartsWith("audio/", StringComparison.Ordinal)) mime = "audio/ogg";
+        }
 
         // Never use a sender-provided filename as a path or an executable extension.
         var type = mime.Split('/')[0];
@@ -105,7 +111,7 @@ public sealed class MediaExporter(string directory, MediaOptions options, MediaE
             }, token);
             return new(type, "downloaded", $"media/{name}", mime);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             File.Delete(path);
             token.ThrowIfCancellationRequested();

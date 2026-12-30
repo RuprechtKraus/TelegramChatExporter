@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Архив чатов · TelegramChatExporter</title>
+  <link rel="icon" href="assets/plane.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="icons.js"></script>
+  <script defer src="archive.js"></script>
+  <script defer src="examples.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <aside id="sidebar" aria-label="Архив">
+    <header class="brand">
+      <img src="assets/plane.svg" alt="" width="36" height="36">
+      <h1>Архив чатов</h1>
+      <button id="theme" class="icon" data-icon="Moon" aria-label="Тёмная тема"></button>
+    </header>
+    <div class="tools">
+      <button class="primary" id="import"><i data-icon="Upload"></i>Импортировать чат</button>
+      <label class="field"><i data-icon="Search"></i><input id="filter" type="search" placeholder="Поиск чатов" aria-label="Поиск чатов" autocomplete="off"></label>
+    </div>
+    <div class="list-title"><span id="listHeading">Примеры чатов</span><button id="clear" hidden>Очистить</button></div>
+    <nav id="chats" aria-label="Список чатов"></nav>
+    <footer><i data-icon="LockKeyhole"></i>Файлы остаются на устройстве</footer>
+  </aside>
+
+  <main>
+    <header class="top">
+      <button class="icon mobile" id="back" data-icon="ArrowLeft" aria-label="К списку чатов"></button>
+      <div id="chatPhoto"></div>
+      <div class="info"><h2 id="title"></h2><span id="subtitle"></span></div>
+      <button class="icon mobile" id="mobileImport" data-icon="Upload" aria-label="Импортировать чат"></button>
+      <button class="icon" id="searchButton" data-icon="Search" aria-label="Поиск сообщений"></button>
+      <button class="icon" id="dateButton" data-icon="CalendarDays" aria-label="Перейти к дате"></button>
+      <button class="icon" id="mediaButton" data-icon="Images" aria-label="Вложения"></button>
+    </header>
+    <div id="searchBar" class="bar" hidden>
+      <label class="field"><i data-icon="Search"></i><input type="search" id="query" placeholder="Найти сообщение" aria-label="Найти сообщение" autocomplete="off"></label>
+      <span id="matches" aria-live="polite"></span>
+      <button class="icon" id="previous" aria-label="Предыдущий результат" data-icon="ChevronUp"></button>
+      <button class="icon" id="next" aria-label="Следующий результат" data-icon="ChevronDown"></button>
+      <button class="icon" id="searchClose" aria-label="Закрыть поиск" data-icon="X"></button>
+    </div>
+    <div id="calendar" class="bar" hidden>
+      <label for="day">К дате</label><input id="day" type="date">
+      <button id="jump" class="primary">Перейти</button>
+      <button class="icon" id="dateClose" data-icon="X" aria-label="Закрыть календарь"></button>
+    </div>
+    <div class="wall">
+      <div id="history" tabindex="0" aria-label="История сообщений">
+        <section id="thread"></section>
+      </div>
+      <button id="bottom" class="icon" data-icon="ArrowDown" aria-label="К последнему сообщению" hidden></button>
+    </div>
+  </main>
+
+  <dialog id="importer" aria-labelledby="dialogTitle">
+    <header><h2 id="dialogTitle">Импортировать чат</h2><button class="icon close" data-icon="X" aria-label="Закрыть"></button></header>
+    <p>Перетащите экспорт сюда или выберите его на устройстве.</p>
+    <button class="choice" id="folderButton"><i data-icon="FolderOpen"></i><span><b>Папка экспорта</b><small>JSON и все файлы из папки media</small></span><i data-icon="ChevronRight"></i></button>
+    <button class="choice" id="jsonButton"><i data-icon="FileJson"></i><span><b>Выбрать JSON</b><small>Можно добавить и сами медиафайлы</small></span><i data-icon="ChevronRight"></i></button>
+    <p class="privacy"><i data-icon="ShieldCheck"></i>Чаты читаются прямо в браузере. После перезагрузки страницы импорт нужно повторить.</p>
+    <p id="error" role="alert" hidden></p>
+  </dialog>
+  <input id="folder" type="file" webkitdirectory multiple hidden>
+  <input id="files" type="file" accept=".json,application/json,image/*,audio/*,video/*,.ogg,.opus,.mkv,.heic,.bin" multiple hidden>
+  <dialog id="gallery" aria-labelledby="galleryTitle">
+    <header><h2 id="galleryTitle">Вложения</h2><button class="icon close" data-icon="X" aria-label="Закрыть"></button></header>
+    <div id="tabs"></div><div id="galleryItems"></div>
+  </dialog>
+  <dialog id="lightbox" aria-label="Просмотр изображения">
+    <button class="icon close" data-icon="X" aria-label="Закрыть"></button>
+    <div id="large"></div>
+  </dialog>
+  <dialog id="reset" aria-label="Очистить список чатов">
+    <header><h2>Очистить список чатов?</h2><button class="icon close" data-icon="X" aria-label="Закрыть"></button></header>
+    <p>Чаты закроются. Исходные файлы останутся на устройстве.</p>
+    <button class="primary" id="confirm">Очистить список</button>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <div id="drop" hidden><div><i data-icon="FolderPlus"></i>Отпустите, чтобы открыть чат</div></div>
+  <noscript>Для чтения чатов включите JavaScript в браузере.</noscript>
+</body>
+</html>

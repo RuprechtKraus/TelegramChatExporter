@@ -52,6 +52,32 @@ public sealed class MediaTests
         }
     }
 
+    [TestCase(MessageMediaDocument.Flags.voice, "audio")]
+    [TestCase(MessageMediaDocument.Flags.round, "video")]
+    [TestCase(MessageMediaDocument.Flags.video, "video")]
+    public async Task TelegramFlagsAlsoRequireOptIn(MessageMediaDocument.Flags flag, string type)
+    {
+        var message = FileMessage(8, "application/octet-stream");
+        ((MessageMediaDocument)message.media).flags = flag;
+        var exporter = new MediaExporter(directory, new(), WriteBytes);
+        var result = await exporter.SaveAsync(message);
+        Assert.That(result!.Type, Is.EqualTo(type));
+        Assert.That(result.Status, Is.EqualTo("skipped"));
+        Assert.That(Directory.GetFileSystemEntries(directory), Is.Empty);
+    }
+
+    [Test]
+    public async Task EphemeralPhotosAndVideosAreNotDownloaded()
+    {
+        var exporter = new MediaExporter(directory, new(true, true), WriteBytes);
+        var message = FileMessage(16, "video/mp4");
+        ((MessageMediaDocument)message.media).ttl_seconds = 20;
+        Assert.That(await exporter.SaveAsync(message), Is.Null);
+        message.media = new MessageMediaPhoto { photo = new Photo(), ttl_seconds = 10 };
+        Assert.That(await exporter.SaveAsync(message), Is.Null);
+        Assert.That(Directory.GetFileSystemEntries(directory), Is.Empty);
+    }
+
     [Test]
     public async Task ImagesAreAutomaticAndCannotEscapeMediaDirectory()
     {
