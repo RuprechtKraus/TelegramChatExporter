@@ -10,7 +10,10 @@ public sealed record ExportMessage(
     [property: JsonPropertyName("replyToMessageId")] int? ReplyToMessageId,
     [property: JsonPropertyName("time")] DateTimeOffset Time,
     [property: JsonPropertyName("sender")] string Sender,
-    [property: JsonPropertyName("text")] string Text);
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("isOutgoing")] bool IsOutgoing = false,
+    [property: JsonPropertyName("media"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    ExportMedia? Media = null);
 
 public static class JsonExporter
 {
@@ -27,6 +30,31 @@ public static class JsonExporter
             (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3])))
             cleaned = "_" + cleaned;
         return cleaned;
+    }
+
+    // Publish the JSON and its attachments together, on the same filesystem.
+    public static async Task<(string Path, long Count)> ExportChatAsync(
+        string directory, string chatName, MediaOptions options, MediaExporter.Download download,
+        Func<MediaExporter, IAsyncEnumerable<ExportMessage>> history, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        var root = Path.GetFullPath(directory);
+        var staging = Path.Combine(root, $"{Guid.NewGuid():N}.partial");
+        Directory.CreateDirectory(staging);
+        try
+        {
+            var media = new MediaExporter(staging, options, download);
+            var (path, count) = await ExportAsync(staging, chatName, history(media), cancellationToken);
+            var destination = Path.Combine(root, Path.GetFileNameWithoutExtension(path));
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.Move(staging, destination);
+            return (Path.Combine(destination, Path.GetFileName(path)), count);
+        }
+        catch
+        {
+            Directory.Delete(staging, recursive: true);
+            throw;
+        }
     }
 
     public static async Task<(string Path, long Count)> ExportAsync(

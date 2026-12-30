@@ -6,16 +6,21 @@ namespace TelegramChatExporter;
 
 public static class TelegramHistory
 {
-    public static async Task<T> RequestAsync<T>(Func<Task<T>> request, CancellationToken cancellationToken)
+    public static Task<T> RequestAsync<T>(Func<Task<T>> request, CancellationToken cancellationToken) =>
+        WithFloodWaitAsync(() => request().WaitAsync(cancellationToken), cancellationToken);
+
+    internal static async Task<T> WithFloodWaitAsync<T>(Func<Task<T>> request, CancellationToken cancellationToken)
     {
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            try { return await request().WaitAsync(cancellationToken); }
+            try { return await request(); }
             catch (RpcException ex) when (ex.Code == 420)
             {
                 var match = Regex.Match(ex.Message, @"FLOOD_WAIT_(\d+)");
-                if (!match.Success || !int.TryParse(match.Groups[1].Value, out var seconds)) throw;
+                var seconds = ex.Message == "FLOOD_WAIT_X" ? ex.X :
+                    int.TryParse(match.Groups[1].Value, out var parsed) ? parsed : 0;
+                if (seconds <= 0) throw;
                 Console.WriteLine($"Telegram ограничил частоту запросов. Ожидание {seconds} сек. (Ctrl+C — отмена)");
                 await Task.Delay(TimeSpan.FromSeconds(seconds), cancellationToken);
             }
@@ -49,11 +54,11 @@ public static class TelegramHistory
             ? reply.reply_to_msg_id
             : null;
         return new ExportMessage(message.id, replyToMessageId, new DateTimeOffset(DateTime.SpecifyKind(message.date, DateTimeKind.Utc)),
-            sender ?? "Неизвестный отправитель", message.message ?? "");
+            sender ?? "Неизвестный отправитель", message.message ?? "", message.flags.HasFlag(Message.Flags.out_));
     }
 
     public static async IAsyncEnumerable<ExportMessage> ReadAsync(WTelegram.Client client,
-        InputPeer peer, Messages_Dialogs dialogs, User currentUser,
+        InputPeer peer, Messages_Dialogs dialogs, User currentUser, MediaExporter media,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var offsetId = 0;
@@ -69,7 +74,8 @@ public static class TelegramHistory
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (offsetId != 0 && message.id >= offsetId) continue;
-                yield return Map(message, currentUser, p => page.UserOrChat(p) ?? dialogs.UserOrChat(p));
+                var item = Map(message, currentUser, p => page.UserOrChat(p) ?? dialogs.UserOrChat(p));
+                yield return item with { Media = await media.SaveAsync(message, cancellationToken) };
                 count++;
             }
             Console.WriteLine($"Экспортировано сообщений: {count}");

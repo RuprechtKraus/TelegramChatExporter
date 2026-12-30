@@ -20,7 +20,7 @@ public sealed class ExporterTests
         var result = await JsonExporter.ExportAsync(directory, "Чат:/вопрос?", Items(message));
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(result.Path));
         var item = json.RootElement[0];
-        Assert.That(item.EnumerateObject().Select(p => p.Name), Is.EqualTo(new[] { "id", "replyToMessageId", "time", "sender", "text" }));
+        Assert.That(item.EnumerateObject().Select(p => p.Name), Is.EqualTo(new[] { "id", "replyToMessageId", "time", "sender", "text", "isOutgoing" }));
         Assert.That(item.GetProperty("id").GetInt32(), Is.EqualTo(125));
         Assert.That(item.GetProperty("replyToMessageId").GetInt32(), Is.EqualTo(120));
         Assert.That(item.GetProperty("time").GetDateTimeOffset(), Is.EqualTo(message.Time));
@@ -62,6 +62,7 @@ public sealed class ExporterTests
         var message = new Message { peer_id = new PeerUser { user_id = 2 }, flags = Message.Flags.out_,
             date = new DateTime(2026, 11, 5), message = "Привет" };
         Assert.That(TelegramHistory.Map(message, me, _ => other).Sender, Is.EqualTo("Я"));
+        Assert.That(TelegramHistory.Map(message, me, _ => other).IsOutgoing, Is.True);
         message.flags = 0;
         Assert.That(TelegramHistory.Map(message, me, _ => other).Sender, Is.EqualTo("Собеседник"));
     }

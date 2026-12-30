@@ -61,10 +61,14 @@ try
         Console.WriteLine("Введите номер из списка.");
     }
     var chat = chats[selected - 1];
+    var options = ChooseMedia();
     Console.WriteLine($"Экспорт: {TelegramHistory.DisplayName(chat)}. Ctrl+C — отмена.");
-    var result = await JsonExporter.ExportAsync(export.Directory, TelegramHistory.DisplayName(chat),
-        TelegramHistory.ReadAsync(client, chat.ToInputPeer(), dialogs, me, cancellation.Token), cancellation.Token);
+    var result = await JsonExporter.ExportChatAsync(export.Directory, TelegramHistory.DisplayName(chat),
+        options, MediaExporter.TelegramDownload(client),
+        media => TelegramHistory.ReadAsync(client, chat.ToInputPeer(), dialogs, me, media, cancellation.Token),
+        cancellation.Token);
     Console.WriteLine($"Готово: {result.Count} сообщений\n{result.Path}");
+    Console.WriteLine("В просмотрщике выберите «Импортировать чат» и откройте папку с этим JSON.");
     return 0;
 }
 catch (OperationCanceledException)
@@ -76,6 +80,38 @@ catch (Exception ex)
 {
     Console.Error.WriteLine($"Ошибка: {ex.Message}");
     return 1;
+}
+
+MediaOptions ChooseMedia()
+{
+    var options = new MediaOptions();
+    Console.WriteLine("\nИзображения скачиваются автоматически.");
+    Console.WriteLine("Нажмите 1 или 2 для переключения, Enter — начать экспорт.");
+    while (true)
+    {
+        cancellation.Token.ThrowIfCancellationRequested();
+        var line = $"1 [{(options.Audio ? 'x' : ' ')}] Аудио и голосовые   2 [{(options.Video ? 'x' : ' ')}] Видео и кружки";
+        string? input;
+        if (Console.IsInputRedirected || Console.IsOutputRedirected)
+            input = Prompt(line + "  ");
+        else
+        {
+            Console.Write("\r" + line);
+            while (!Console.KeyAvailable)
+            {
+                cancellation.Token.ThrowIfCancellationRequested();
+                Thread.Sleep(50);
+            }
+            var key = Console.ReadKey(intercept: true);
+            input = key.Key == ConsoleKey.Enter ? "" : key.KeyChar.ToString();
+        }
+        switch (input)
+        {
+            case "1": options = options with { Audio = !options.Audio }; break;
+            case "2": options = options with { Video = !options.Video }; break;
+            case "": Console.WriteLine(); return options;
+        }
+    }
 }
 
 string Prompt(string label, bool hidden = false)
